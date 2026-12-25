@@ -2,7 +2,7 @@
 import { faUser } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Disclosure, Menu, Transition } from '@headlessui/react';
-import { MenuIcon, XIcon } from '@heroicons/react/outline';
+import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import useAuth from 'hooks/useAuth';
 import { Fragment } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -37,19 +37,19 @@ const Header = () => {
                         <div className="relative flex items-center justify-between h-16">
                             <div className="absolute inset-y-0 left-0 flex items-center sm:hidden ">
                                 {/* Mobile menu button */}
-                                <Disclosure.Button className="inline-flex items-center justify-center p-2 rounded-md text-white hover:text-white bg-violet-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white ml-2">
+                                <Disclosure.Button className="inline-flex items-center justify-center p-2 rounded-md text-white hover:text-white bg-violet-700 focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-white ml-2">
                                     <span className="sr-only">Open main menu</span>
                                     {open ? (
-                                        <XIcon className="block h-6 w-6" aria-hidden="true" />
+                                        <XMarkIcon className="block h-6 w-6" aria-hidden="true" />
                                     ) : (
-                                        <MenuIcon className="block h-6 w-6" aria-hidden="true" />
+                                        <Bars3Icon className="block h-6 w-6" aria-hidden="true" />
                                     )}
                                 </Disclosure.Button>
                             </div>
 
                             {/* logo */}
                             <div className="flex-1 flex items-center justify-center sm:items-stretch sm:justify-start">
-                                <div className="flex-shrink-0 flex items-center">
+                                <div className="shrink-0 flex items-center">
                                     <h4 className="text-white font-serif text-xl">
                                         Urban Services
                                     </h4>
@@ -82,7 +82,7 @@ const Header = () => {
                                 {/* Profile dropdown */}
                                 <Menu as="div" className="ml-3 relative ">
                                     <div>
-                                        <Menu.Button className="flex text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-white items-center">
+                                        <Menu.Button className="flex text-sm rounded-full focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-white items-center">
                                             <span className="sr-only">Open user menu</span>
                                             {user.email ? (
                                                 <>
@@ -122,55 +122,49 @@ const Header = () => {
                                         leaveTo="transform opacity-0 scale-95"
                                     >
                                         {/* profile items */}
-                                        <Menu.Items className="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg  bg-white ring-1 ring-black ring-opacity-5 focus:outline-none ">
+                                        <Menu.Items className="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg  bg-white ring-1 ring-black/5 focus:outline-hidden ">
                                             {user.email ? (
                                                 <>
                                                     <p className="text-sm text-center py-2 bg-green-300 rounded-t-md text-gray-600">
                                                         Logged In as {savedUser.role}
                                                     </p>
 
-                                                    <Menu.Item>
-                                                        {({ active }) => (
-                                                            <>
-                                                                {savedUser.role === 'admin' && (
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            navigate(
-                                                                                '/adminDashboard'
-                                                                            )
-                                                                        }
-                                                                        className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
-                                                                    >
-                                                                        Dashboard
-                                                                    </button>
-                                                                )}
-                                                                {savedUser.role === 'user' && (
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            navigate(
-                                                                                '/userDashboard'
-                                                                            )
-                                                                        }
-                                                                        className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
-                                                                    >
-                                                                        Dashboard
-                                                                    </button>
-                                                                )}
-                                                                {savedUser.role === 'worker' && (
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            navigate(
-                                                                                '/workerDashboard'
-                                                                            )
-                                                                        }
-                                                                        className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
-                                                                    >
-                                                                        Dashboard
-                                                                    </button>
-                                                                )}
-                                                            </>
-                                                        )}
-                                                    </Menu.Item>
+                                                    {savedUser.role === 'admin' && (
+                                                        <Menu.Item>
+                                                            <button
+                                                                onClick={() =>
+                                                                    navigate('/adminDashboard')
+                                                                }
+                                                                className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
+                                                            >
+                                                                Dashboard
+                                                            </button>
+                                                        </Menu.Item>
+                                                    )}
+                                                    {savedUser.role === 'user' && (
+                                                        <Menu.Item>
+                                                            <button
+                                                                onClick={() =>
+                                                                    navigate('/userDashboard')
+                                                                }
+                                                                className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
+                                                            >
+                                                                Dashboard
+                                                            </button>
+                                                        </Menu.Item>
+                                                    )}
+                                                    {savedUser.role === 'worker' && (
+                                                        <Menu.Item>
+                                                            <button
+                                                                onClick={() =>
+                                                                    navigate('/workerDashboard')
+                                                                }
+                                                                className="hover:bg-gray-100 text-gray-600 text-center w-full py-2"
+                                                            >
+                                                                Dashboard
+                                                            </button>
+                                                        </Menu.Item>
+                                                    )}
                                                     <Menu.Item>
                                                         {({ active }) => (
                                                             <button

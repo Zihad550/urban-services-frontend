@@ -13,7 +13,7 @@ const WorkerDetailModal = ({
         }
     >
         <div className="relative px-4 w-full max-w-2xl h-full md:h-auto">
-            <div className="relative bg-white rounded-lg shadow dark:bg-gray-700">
+            <div className="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
                 <div className="flex justify-between items-start p-5 rounded-t border-b dark:border-gray-600">
                     <h3 className="text-xl font-semibold text-gray-900 lg:text-2xl dark:text-white">
                         About <span>{category === 'toLet' ? 'House Owner' : category}</span>{' '}

@@ -93,7 +93,7 @@ const AdminadminDashboardSidebar = ({ closeSidebar }) => {
     return (
         <div>
             <aside className={closeSidebar ? 'w-64' : 'hidden'} aria-label="Sidebar">
-                <div className="overflow-y-auto py-4 px-3 bg-gray-50 rounded dark:bg-gray-800">
+                <div className="overflow-y-auto py-4 px-3 bg-gray-50 rounded-sm dark:bg-gray-800">
                     <div className="flex items-center justify-center my-2">
                         <FontAwesomeIcon className="text-2xl" icon={faUserSecret} />
                         <p className="uppercase ml-1 text-2xl">admin</p>
@@ -126,7 +126,7 @@ const AdminadminDashboardSidebar = ({ closeSidebar }) => {
                                 className="flex items-center p-2 w-full text-base font-normal text-gray-900 rounded-lg transition duration-75 group hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700"
                             >
                                 <svg
-                                    className="flex-shrink-0 w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
+                                    className="shrink-0 w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
                                     fill="currentColor"
                                     viewBox="0 0 20 20"
                                     xmlns="http://www.w3.org/2000/svg"
@@ -186,7 +186,7 @@ const AdminadminDashboardSidebar = ({ closeSidebar }) => {
                                 className="flex items-center p-2 w-full text-base font-normal text-gray-900 rounded-lg transition duration-75 group hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700"
                             >
                                 <FontAwesomeIcon
-                                    className="flex-shrink-0 w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
+                                    className="shrink-0 w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
                                     icon={faList}
                                 />
 

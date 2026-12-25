@@ -62,7 +62,7 @@ const Table = ({
     // handle toLet application Delete & approve
     // ! update
     const handleToLetApplication = (id, method) => {
-        fetch(`${process.env.REACT_APP_API_BASE_URL}/toLet`, {
+        fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/toLet`, {
             method,
             headers: {
                 'content-type': 'application/json'

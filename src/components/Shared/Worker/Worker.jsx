@@ -109,13 +109,13 @@ const Worker = ({ worker }) => {
                     </div>
 
                     {/* actions */}
-                    <div className="flex rounded-md shadow-sm items-center justify-center">
+                    <div className="flex rounded-md shadow-xs items-center justify-center">
                         <button
                             onClick={() => setShowDetail(true)}
                             type="button"
-                            className="relative flex align-middle items-center justify-center p-0.5 overflow-hidden text-sm font-medium text-gray-900 rounded-l-lg group bg-gradient-to-br from-purple-600 to-blue-500 group-hover:from-purple-600 group-hover:to-blue-500 hover:text-white dark:text-white focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-800"
+                            className="relative flex align-middle items-center justify-center p-0.5 overflow-hidden text-sm font-medium text-gray-900 rounded-l-lg group bg-linear-to-br/srgb from-purple-600 to-blue-500 group-hover:from-purple-600 group-hover:to-blue-500 hover:text-white dark:text-white focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-800"
                         >
-                            <span className="relative px-5 py-2.5 transition-all ease-in duration-75 bg-white dark:bg-gray-900 rounded-l-md group-hover:bg-opacity-0 ">
+                            <span className="relative px-5 py-2.5 transition-all ease-in duration-75 bg-white dark:bg-gray-900 rounded-l-md group-hover:bg-white/0 dark:group-hover:bg-gray-900/0 ">
                                 Details
                             </span>
                         </button>
@@ -127,9 +127,9 @@ const Worker = ({ worker }) => {
                                         : navigate(`/hire/${_id}`)
                                 }
                                 type="button"
-                                className="relative flex align-middle items-center justify-center p-0.5 overflow-hidden text-sm font-medium text-gray-900 rounded-r-lg group bg-gradient-to-br from-purple-600 to-blue-500 group-hover:from-purple-600 group-hover:to-blue-500 hover:text-white dark:text-white focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-800 "
+                                className="relative flex align-middle items-center justify-center p-0.5 overflow-hidden text-sm font-medium text-gray-900 rounded-r-lg group bg-linear-to-br/srgb from-purple-600 to-blue-500 group-hover:from-purple-600 group-hover:to-blue-500 hover:text-white dark:text-white focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-800 "
                             >
-                                <span className="relative px-5 py-2.5 transition-all ease-in duration-75 bg-white dark:bg-gray-900 rounded-r-md group-hover:bg-opacity-0">
+                                <span className="relative px-5 py-2.5 transition-all ease-in duration-75 bg-white dark:bg-gray-900 rounded-r-md group-hover:bg-white/0 dark:group-hover:bg-gray-900/0">
                                     {workingStatus === 'Busy' ? 'Request' : 'Hire Now'}
                                 </span>
                             </button>

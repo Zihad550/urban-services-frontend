@@ -35,7 +35,7 @@ const Register = () => {
         }
     };
     return (
-        <div className="bg-gradient-to-r from-cyan-500 to-blue-800 w-screen h-screen flex items-center justify-center flex-col">
+        <div className="bg-linear-to-r/srgb from-cyan-500 to-blue-800 w-screen h-screen flex items-center justify-center flex-col">
             <div className="mb-10">
                 <button
                     onClick={() => navigate('/')}
@@ -62,7 +62,7 @@ const Register = () => {
                         </div>
                         <button
                             onClick={() => navigate('/login')}
-                            className="text-white border-2 border-white rounded-full px-3 py-1 uppercase hover:bg-gradient-to-r from-cyan-500 to-blue-800 mb-20"
+                            className="text-white border-2 border-white rounded-full px-3 py-1 uppercase hover:bg-linear-to-r/srgb from-cyan-500 to-blue-800 mb-20"
                         >
                             sign in
                         </button>

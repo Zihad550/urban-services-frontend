@@ -40,7 +40,7 @@ const WorkerDashboardSidebar = ({ closeSidebar }) => {
 
     return (
         <aside className={closeSidebar ? 'w-64' : 'hidden'} aria-label="Sidebar">
-            <div className="overflow-y-auto py-4 px-3 bg-gray-50 rounded dark:bg-gray-800">
+            <div className="overflow-y-auto py-4 px-3 bg-gray-50 rounded-sm dark:bg-gray-800">
                 <div className="flex items-center justify-center my-2">
                     <FontAwesomeIcon className="text-2xl" icon={faUserGear} />
                     <p className="uppercase ml-1 text-2xl">worker</p>

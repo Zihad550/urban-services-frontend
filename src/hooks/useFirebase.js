@@ -72,7 +72,7 @@ const useFirebase = () => {
     // save user to the server
     const saveUser = (email, displayName, method) => {
         const user = { email, displayName };
-        fetch(`${process.env.REACT_APP_API_BASE_URL}/users`, {
+        fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/users`, {
             method,
             headers: {
                 'content-type': 'application/json'
@@ -170,7 +170,7 @@ const useFirebase = () => {
     // get the current worker works
     useEffect(() => {
         setWorkUpdate(false);
-        fetch(`${process.env.REACT_APP_API_BASE_URL}/work?email=${user?.email}`, {
+        fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/work?email=${user?.email}`, {
             headers: {
                 'content-type': 'application/json',
                 authorization: `Bearer ${localStorage.getItem('idToken')}`
