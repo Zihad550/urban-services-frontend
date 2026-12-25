@@ -1,7 +1,6 @@
 import {
     createUserWithEmailAndPassword,
     getAuth,
-    getIdToken,
     GoogleAuthProvider,
     onAuthStateChanged,
     signInWithEmailAndPassword,
@@ -11,7 +10,7 @@ import {
 } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import initializeAuthentication from '../Firebase/firebase.init';
-import axiosInstance from '../services/http.service';
+import axiosInstance, { getFreshIdToken } from '../services/http.service';
 // https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/
 
 // providers
@@ -26,6 +25,7 @@ const useFirebase = () => {
     // user states
     const [user, setUser] = useState({});
     const [savedUser, setSavedUser] = useState({});
+    const [savedUserRefresh, setSavedUserRefresh] = useState(0);
 
     // admin states
     const [admin, setAdmin] = useState(false);
@@ -66,19 +66,23 @@ const useFirebase = () => {
     // message states
     const [isMessageSent, setIsMessageSent] = useState(false);
 
-    // https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/
-    //  https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/
-    // navigate
     // save user to the server
-    const saveUser = (email, displayName, method) => {
-        const user = { email, displayName };
-        fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/users`, {
+    const saveUser = async (email, displayName, method, firebaseUser) => {
+        const userData = { email, displayName };
+        const token = await getFreshIdToken(firebaseUser);
+        const headers = {
+            'content-type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+        };
+        const response = await fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/users`, {
             method,
-            headers: {
-                'content-type': 'application/json'
-            },
-            body: JSON.stringify(user)
+            headers,
+            body: JSON.stringify(userData)
         });
+        if (response.ok) {
+            setSavedUserRefresh((count) => count + 1);
+        }
+        return response;
     };
 
     // login using google
@@ -86,10 +90,9 @@ const useFirebase = () => {
         setIsLoading(true);
         signInWithPopup(auth, googleProvider)
             .then((res) => {
-                const { user } = res;
-                // setUser(res.user);
+                const { user: firebaseUser } = res;
                 const destination = location?.state?.from?.pathname || '/';
-                saveUser(user.email, user.displayName, 'PUT');
+                saveUser(firebaseUser.email, firebaseUser.displayName, 'PUT', firebaseUser);
                 navigate(destination);
                 setError('');
             })
@@ -105,13 +108,13 @@ const useFirebase = () => {
     const registerUser = (email, password, name, navigate, location) => {
         setIsLoading(true);
         createUserWithEmailAndPassword(auth, email, password)
-            .then(() => {
+            .then((res) => {
                 // set error
                 setError('');
                 const destination = location?.state?.from?.pathname || '/';
                 navigate(destination);
                 setUser({ email, displayName: name });
-                saveUser(email, name, 'POST');
+                saveUser(email, name, 'POST', res.user);
 
                 // save name
                 updateProfile(auth.currentUser, {
@@ -132,8 +135,7 @@ const useFirebase = () => {
     const login = (email, password, location, navigate) => {
         setIsLoading(true);
         signInWithEmailAndPassword(auth, email, password)
-            .then((res) => {
-                // setUser(res.user);
+            .then(() => {
                 const destination = location?.state?.from?.pathname || '/';
                 navigate(destination);
                 setError('');
@@ -156,36 +158,53 @@ const useFirebase = () => {
 
     // get saved user
     useEffect(() => {
+        if (isLoading) return;
+        if (!user?.email) {
+            setSavedUser({});
+            setAdminLoading(false);
+            return;
+        }
         setAdminLoading(true);
         axiosInstance.get(`/users/${user.email}`).then((res) => {
-            if (res.data) {
+            if (res?.data) {
                 setSavedUser(res.data);
                 setAdminLoading(false);
             } else {
-                setAdminLoading(true);
+                setSavedUser({});
+                setAdminLoading(false);
             }
         });
-    }, [user.email]);
+    }, [user.email, isLoading, savedUserRefresh]);
 
     // get the current worker works
     useEffect(() => {
+        if (!user?.email || savedUser?.role !== 'worker') {
+            setWorks(undefined);
+            setWorkRequests([]);
+            setCurrentWorks([]);
+            setCompletedWorks('');
+            return;
+        }
         setWorkUpdate(false);
-        fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/work?email=${user?.email}`, {
-            headers: {
-                'content-type': 'application/json',
-                authorization: `Bearer ${localStorage.getItem('idToken')}`
-            }
-        })
-            .then((res) => res.json())
+        getFreshIdToken()
+            .then((token) =>
+                fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/work?email=${user.email}`, {
+                    headers: {
+                        'content-type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {})
+                    }
+                })
+            )
+            .then((res) => (res.ok ? res.json() : []))
             .then((data) => {
-                if (data.length) {
-                    const requests = data?.filter((work) => work.workingStatus === 'Pending');
+                if (Array.isArray(data) && data.length) {
+                    const requests = data.filter((work) => work.workingStatus === 'Pending');
                     setWorkRequests(requests);
-                    const currentWorks = data?.filter(
+                    const currentWorks = data.filter(
                         (work) =>
                             work.workingStatus === 'Not Working' || work.workingStatus === 'Working'
                     );
-                    const completedWorks = data?.filter(
+                    const completedWorks = data.filter(
                         (work) => work.workingStatus === 'Completed'
                     );
                     setCompletedWorks(completedWorks?.length);
@@ -194,56 +213,57 @@ const useFirebase = () => {
                 }
             })
             .catch((err) => console.log(err));
-    }, [user.email, workUpdate]);
+    }, [user.email, savedUser?.role, workUpdate]);
 
     // get bookings
     useEffect(() => {
+        if (!user?.email || savedUser?.role !== 'user') {
+            setBookings([]);
+            setRequestPending([]);
+            return;
+        }
         setRefreshClientRequest(false);
         axiosInstance.get(`/hired?email=${user.email}`).then((res) => {
+            if (!res?.data) return;
             const { data } = res;
             const bookings = data.filter(
-                (data) =>
-                    data.workingStatus === 'Not Working' ||
-                    data.workingStatus === 'Working' ||
-                    data.workingStatus === 'Completed'
+                (item) =>
+                    item.workingStatus === 'Not Working' ||
+                    item.workingStatus === 'Working' ||
+                    item.workingStatus === 'Completed'
             );
             setBookings(bookings);
             const pending = data.filter(
-                (data) => data.workingStatus === 'Pending' || data.workingStatus === 'Rejected'
+                (item) => item.workingStatus === 'Pending' || item.workingStatus === 'Rejected'
             );
             setRequestPending(pending);
         });
-        /* fetch(`https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/hired?email=${user.email}`)
-            .then((res) => res.json())
-            .then((data) => {
-                const bookings = data.filter(
-                    (data) =>
-                        data.workingStatus === 'Not Working' ||
-                        data.workingStatus === 'Working' ||
-                        data.workingStatus === 'Completed'
-                );
-                setBookings(bookings);
-                const pending = data.filter(
-                    (data) => data.workingStatus === 'Pending' || data.workingStatus === 'Rejected'
-                );
-                setRequestPending(pending);
-            }); */
-    }, [user.email, refreshClientRequest]);
+    }, [user.email, savedUser?.role, refreshClientRequest]);
 
     // get customers
     useEffect(() => {
+        if (savedUser?.role !== 'admin') {
+            setCustomers([]);
+            return;
+        }
         axiosInstance.get('/users').then((res) => {
-            setCustomers(res.data);
+            if (res?.data) {
+                setCustomers(res.data);
+            }
         });
-        /*  fetch('https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/users')
-            .then((res) => res.json())
-            .then((data) => setCustomers(data)); */
-    }, []);
+    }, [savedUser?.role]);
 
     // get workers
     useEffect(() => {
+        if (savedUser?.role !== 'admin') {
+            setAvailableWorkers([]);
+            setBusyWorkers([]);
+            setWorkers([]);
+            return;
+        }
         setWorkingStatus(false);
         axiosInstance.get('/allWorkers').then((res) => {
+            if (!res?.data) return;
             const { data } = res;
             const availableWorkers = data.filter((worker) => worker.workingStatus === 'Free');
             setAvailableWorkers(availableWorkers);
@@ -251,53 +271,50 @@ const useFirebase = () => {
             setBusyWorkers(busyWorkers);
             setWorkers(data);
         });
-        /* fetch('https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/allWorkers')
-            .then((res) => res.json())
-            .then((data) => {
-                const availableWorkers = data.filter((worker) => worker.workingStatus === 'Free');
-                setAvailableWorkers(availableWorkers);
-                const busyWorkers = data.filter((worker) => worker.workingStatus === 'Busy');
-                setBusyWorkers(busyWorkers);
-                setWorkers(data);
-            }); */
-    }, [workingStatus]);
+    }, [savedUser?.role, workingStatus]);
 
     // get job applications
     useEffect(() => {
+        if (savedUser?.role !== 'admin') {
+            setApplications([]);
+            return;
+        }
         setUserApplied(true);
         axiosInstance.get('/applications').then((res) => {
-            setApplications(res.data);
+            if (res?.data) {
+                setApplications(res.data);
+            }
         });
-        /* fetch('https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/applications')
-            .then((res) => res.json())
-            .then((data) => {
-                setApplications(data);
-            }); */
-    }, [applicationUpdate, userApplied]);
+    }, [savedUser?.role, applicationUpdate, userApplied]);
 
     // get toLets
     useEffect(() => {
+        if (savedUser?.role !== 'admin') {
+            setToLets([]);
+            return;
+        }
         axiosInstance.get('/allToLets').then((res) => {
-            setToLets(res.data);
+            if (res?.data) {
+                setToLets(res.data);
+            }
         });
-        /* fetch('https://radiant-sea-18512.${process.env.REACT_APP_API_BASE_URL}app.com/allToLets')
-            .then((res) => res.json())
-            .then((data) => setToLets(data)); */
-    }, [toLetUpdated]);
+    }, [savedUser?.role, toLetUpdated]);
 
     // observe the user
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
-            if (user) {
-                getIdToken(user).then((idToken) => localStorage.setItem('idToken', idToken));
-                setUser(user);
+        const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+            if (firebaseUser) {
+                setAdminLoading(true);
+                setUser(firebaseUser);
                 setError('');
             } else {
                 setUser({});
+                setSavedUser({});
+                setAdminLoading(false);
             }
             setIsLoading(false);
         });
-        return () => unsubscribe;
+        return () => unsubscribe();
     }, []);
     return {
         user,

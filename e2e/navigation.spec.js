@@ -343,3 +343,95 @@ test.describe('pages behind the login', () => {
         await expect(page.getByText('Message Sent Successfully')).toBeVisible();
     });
 });
+
+test.describe('role-based API authorization', () => {
+    const ADMIN_PATHS = [
+        '/users',
+        '/allWorkers',
+        '/applications',
+        '/allToLets',
+        '/allHiredWorkers'
+    ];
+
+    test('guest page loads send no admin or unauthorized requests', async ({
+        page,
+        apiRequests
+    }) => {
+        await page.goto('/');
+        await expect(heading(page, 'Services We Provide')).toBeVisible();
+        await page.goto('/workers');
+        await expect(heading(page, 'Rahim')).toBeVisible();
+        await page.goto('/contactUs');
+        await expect(heading(page, 'Contact Us')).toBeVisible();
+
+        const adminCalls = apiRequests.filter((req) => ADMIN_PATHS.includes(req.pathname));
+        expect(adminCalls).toEqual([]);
+        const unauthorizedCalls = apiRequests.filter(
+            (req) => req.status === 401 || req.status === 403
+        );
+        expect(unauthorizedCalls).toEqual([]);
+    });
+
+    test('user sees hired data with Bearer token and sends no admin requests', async ({
+        page,
+        apiRequests
+    }) => {
+        await seedSession(page, 'user');
+        await page.goto('/userDashboard/hired');
+        await expect(page.getByRole('cell', { name: 'Rahim', exact: true }).first()).toBeVisible();
+
+        const hiredCall = apiRequests.find((req) => req.pathname === '/hired');
+        expect(hiredCall).toMatchObject({ hasAuth: true, status: 200 });
+        const adminCalls = apiRequests.filter((req) => ADMIN_PATHS.includes(req.pathname));
+        expect(adminCalls).toEqual([]);
+    });
+
+    test('worker sees assigned works with Bearer token and sends no admin requests', async ({
+        page,
+        apiRequests
+    }) => {
+        await seedSession(page, 'worker');
+        await page.goto('/workerDashboard/current-works');
+        await expect(
+            page.getByRole('cell', { name: 'Test User', exact: true }).first()
+        ).toBeVisible();
+
+        const workCall = apiRequests.find((req) => req.pathname === '/work');
+        expect(workCall).toMatchObject({ hasAuth: true, status: 200 });
+        const adminCalls = apiRequests.filter((req) => ADMIN_PATHS.includes(req.pathname));
+        expect(adminCalls).toEqual([]);
+    });
+
+    test('admin sees customers, workers, applications and to-lets with Bearer token', async ({
+        page,
+        apiRequests
+    }) => {
+        await seedSession(page, 'admin');
+        await page.goto('/adminDashboard/customers');
+        await expect(
+            page.getByRole('cell', { name: 'worker@urban.test', exact: true }).first()
+        ).toBeVisible();
+
+        ['/users', '/allWorkers', '/applications', '/allToLets'].forEach((pathname) => {
+            expect(apiRequests.find((req) => req.pathname === pathname)).toMatchObject({
+                hasAuth: true,
+                status: 200
+            });
+        });
+    });
+
+    test('register sends POST /users with a Bearer token', async ({ page, apiRequests }) => {
+        await page.goto('/register');
+        await page.locator('input[name="name"]').fill('Brand New');
+        await page.locator('input[name="email"]').fill('brandnew@urban.test');
+        await page.locator('input[name="password"]').fill(PASSWORD);
+        await page.locator('input[name="confirmPassword"]').fill(PASSWORD);
+        await page.getByRole('button', { name: 'Sign UP Now' }).click();
+        await expect(page).toHaveURL('/');
+        await expect
+            .poll(() =>
+                apiRequests.find((req) => req.method === 'POST' && req.pathname === '/users')
+            )
+            .toMatchObject({ hasAuth: true, status: 200 });
+    });
+});

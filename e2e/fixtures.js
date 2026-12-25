@@ -95,12 +95,28 @@ const idToken = (email) => {
 const authUser = (email) => ({
     localId: email,
     email,
-    displayName: ACCOUNTS.find((account) => account.email === email)?.displayName,
+    displayName: ACCOUNTS.find((account) => account.email === email)?.displayName || 'New User',
     emailVerified: true,
     providerUserInfo: [],
     createdAt: '1700000000000',
     lastLoginAt: '1700000000000'
 });
+
+const parseToken = (request) => {
+    const header = request.headers().authorization;
+    if (!header || !header.startsWith('Bearer ')) return null;
+    const token = header.slice('Bearer '.length).trim();
+    const parts = token.split('.');
+    if (parts.length !== 3 || parts[2] !== 'fake-signature') return null;
+    try {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+        if (!payload?.email) return null;
+        const account = ACCOUNTS.find((item) => item.email === payload.email);
+        return { email: payload.email, role: account?.role };
+    } catch {
+        return null;
+    }
+};
 
 // Answers of the Firebase Auth REST API
 const firebaseResponse = (url, body) => {
@@ -115,6 +131,18 @@ const firebaseResponse = (url, body) => {
         };
         return { status: 200, json: { ...authUser(body.email), ...session } };
     }
+    if (url.pathname.endsWith('/accounts:signUp')) {
+        const session = {
+            idToken: idToken(body.email),
+            refreshToken: `refresh-${body.email}`,
+            expiresIn: '3600'
+        };
+        return { status: 200, json: { ...authUser(body.email), ...session } };
+    }
+    if (url.pathname.endsWith('/accounts:update')) {
+        const { email } = JSON.parse(Buffer.from(body.idToken.split('.')[1], 'base64url'));
+        return { status: 200, json: { ...authUser(email), displayName: body.displayName } };
+    }
     if (url.pathname.endsWith('/accounts:lookup')) {
         const { email } = JSON.parse(Buffer.from(body.idToken.split('.')[1], 'base64url'));
         return { status: 200, json: { users: [authUser(email)] } };
@@ -126,41 +154,117 @@ const findWorkers = (role, filter) =>
     [...WORKERS, ...TO_LETS].filter(
         (item) =>
             (role === 'undefined' ? item.category !== 'toLet' : item.category === role) &&
+            (role !== 'toLet' || item.applicationStatus === 'Approved') &&
             (!filter || item.skill === filter || item.workingStatus === filter)
     );
 
-// Answers of urban-services-server
-const apiResponse = (method, { pathname, searchParams }) => {
+const unauthorized = { status: 401, json: { message: 'Unauthorized' } };
+const forbidden = { status: 403, json: { message: 'Forbidden' } };
+
+// Answers of urban-services-server (enforces Bearer token and role/owner checks)
+const apiResponse = (request, { pathname, searchParams }) => {
+    const method = request.method();
     const [, resource, id] = decodeURIComponent(pathname).split('/');
-    if (method === 'POST' && resource === 'messages') return { insertedId: 'm1' };
+
+    // Public GET routes
+    if (method === 'GET' && resource === 'workers' && !id) {
+        return {
+            status: 200,
+            json: findWorkers(searchParams.get('role'), searchParams.get('filter'))
+        };
+    }
+    if (method === 'GET' && resource === 'worker' && id) {
+        const found = WORKERS.find((item) => item._id === id) || null;
+        return { status: 200, json: found };
+    }
+    if (method === 'GET' && resource === 'services' && id) {
+        return { status: 200, json: [] };
+    }
+
+    // All remaining routes require a valid Firebase ID token
+    const caller = parseToken(request);
+    if (!caller) return unauthorized;
+
+    const isAdmin = caller.role === 'admin';
+    const isOwnerOrAdmin = (email) => isAdmin || caller.email === email;
+
+    if (method === 'POST' && resource === 'messages') {
+        if (caller.role !== 'user') return forbidden;
+        return { status: 200, json: { insertedId: 'm1' } };
+    }
+    if ((method === 'POST' || method === 'PUT') && resource === 'users' && !id) {
+        const body = request.postDataJSON();
+        if (body?.email && body.email !== caller.email) return forbidden;
+        return { status: 200, json: { acknowledged: true, insertedId: 'u-new' } };
+    }
+    if (method === 'PUT' && resource === 'users' && id === 'admin') {
+        return isAdmin ? { status: 200, json: { modifiedCount: 1 } } : forbidden;
+    }
     if (method !== 'GET') return undefined;
+
     switch (resource) {
         case 'users':
-            return id ? ACCOUNTS.find((account) => account.email === id) || null : ACCOUNTS;
+            if (id) {
+                if (!isOwnerOrAdmin(id)) return forbidden;
+                return {
+                    status: 200,
+                    json: ACCOUNTS.find((account) => account.email === id) || null
+                };
+            }
+            return isAdmin ? { status: 200, json: ACCOUNTS } : forbidden;
         case 'workers':
-            return findWorkers(searchParams.get('role'), searchParams.get('filter'));
-        case 'worker':
-            return WORKERS.find((item) => item._id === id) || null;
+            return isAdmin
+                ? { status: 200, json: WORKERS.filter((item) => item.category === id) }
+                : forbidden;
         case 'allWorkers':
-            return [...WORKERS, ...TO_LETS];
+            return isAdmin ? { status: 200, json: [...WORKERS, ...TO_LETS] } : forbidden;
         case 'allToLets':
-            return TO_LETS;
+            return isAdmin ? { status: 200, json: TO_LETS } : forbidden;
+        case 'toLets':
+            if (searchParams.get('status') === 'Pending') {
+                return isAdmin ? { status: 200, json: [] } : forbidden;
+            }
+            if (!isOwnerOrAdmin(searchParams.get('email'))) return forbidden;
+            return {
+                status: 200,
+                json: TO_LETS.filter((item) => item.email === searchParams.get('email'))
+            };
         case 'hired':
-            return HIRED.filter((item) => item.customerEmail === searchParams.get('email'));
+            if (!isOwnerOrAdmin(searchParams.get('email'))) return forbidden;
+            return {
+                status: 200,
+                json: HIRED.filter((item) => item.customerEmail === searchParams.get('email'))
+            };
         case 'allHiredWorkers':
-            return HIRED;
+            return isAdmin ? { status: 200, json: HIRED } : forbidden;
         case 'work':
-            return searchParams.get('email') === 'worker@urban.test'
-                ? HIRED
-                : { message: 'user not authorized' };
+            if (!isOwnerOrAdmin(searchParams.get('email'))) return forbidden;
+            return {
+                status: 200,
+                json: searchParams.get('email') === 'worker@urban.test' ? HIRED : []
+            };
         case 'applications':
-            return [{ ...WORKERS[2], _id: 'a1', name: 'Applicant', applicationStatus: 'applied' }];
+            return isAdmin
+                ? {
+                      status: 200,
+                      json: [
+                          {
+                              ...WORKERS[2],
+                              _id: 'a1',
+                              name: 'Applicant',
+                              applicationStatus: 'applied'
+                          }
+                      ]
+                  }
+                : forbidden;
+        case 'messages':
+            return isAdmin ? { status: 200, json: [] } : forbidden;
         default:
             return undefined;
     }
 };
 
-const mockNetwork = async (context, appOrigin, unexpected) => {
+const mockNetwork = async (context, appOrigin, unexpected, apiRequests) => {
     await context.route('**/*', async (route) => {
         const request = route.request();
         const url = new URL(request.url());
@@ -169,8 +273,19 @@ const mockNetwork = async (context, appOrigin, unexpected) => {
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
 
         if (url.origin === API_ORIGIN) {
-            const json = apiResponse(request.method(), url);
-            if (json !== undefined) return route.fulfill({ headers: CORS, json });
+            const response = apiResponse(request, url);
+            if (response !== undefined) {
+                if (apiRequests) {
+                    apiRequests.push({
+                        method: request.method(),
+                        pathname: url.pathname,
+                        search: url.search,
+                        hasAuth: Boolean(request.headers().authorization?.startsWith('Bearer ')),
+                        status: response.status
+                    });
+                }
+                return route.fulfill({ headers: CORS, ...response });
+            }
         }
         if (url.hostname === 'identitytoolkit.googleapis.com') {
             const response = firebaseResponse(url, request.postDataJSON());
@@ -219,16 +334,20 @@ const seedSession = async (page, role) => {
 };
 
 const test = base.extend({
+    apiRequests: async ({ context }, provide) => {
+        const requests = [];
+        await provide(requests);
+    },
     // A test adds a RegExp here for each browser error that it expects.
     expectedErrors: [
-        async ({ context, page, baseURL }, provide) => {
+        async ({ context, page, baseURL, apiRequests }, provide) => {
             const expected = [];
             const errors = [];
             page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
             page.on('console', (message) => {
                 if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
             });
-            await mockNetwork(context, new URL(baseURL).origin, errors);
+            await mockNetwork(context, new URL(baseURL).origin, errors, apiRequests);
             await provide(expected);
             const isExpected = (error) => expected.some((pattern) => pattern.test(error));
             expect(errors.filter((error) => !isExpected(error))).toEqual([]);

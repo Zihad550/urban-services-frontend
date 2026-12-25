@@ -1,7 +1,7 @@
 import { faAnglesUp, faCheck, faSign, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import useAuth from 'hooks/useAuth';
-import axiosInstance from 'services/http.service';
+import axiosInstance, { getFreshIdToken } from 'services/http.service';
 
 const Table = ({
     rows,
@@ -61,16 +61,19 @@ const Table = ({
 
     // handle toLet application Delete & approve
     // ! update
-    const handleToLetApplication = (id, method) => {
+    const handleToLetApplication = async (id, method) => {
+        const token = await getFreshIdToken();
+        const headers = {
+            'content-type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+        };
         fetch(`${import.meta.env.REACT_APP_API_BASE_URL}/toLet`, {
             method,
-            headers: {
-                'content-type': 'application/json'
-            },
+            headers,
             body: JSON.stringify({ id })
         })
             .then((res) => res.json())
-            .then((data) => {
+            .then(() => {
                 setToLetUpdate(true);
             });
     };
